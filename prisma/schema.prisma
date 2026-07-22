@@ -1,0 +1,184 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  role         String    @default("customer") // admin | operator | customer
+  customerId   String?
+  customer     Customer? @relation(fields: [customerId], references: [id])
+  status       String    @default("active") // active | disabled
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  operatedTransactions Transaction[] @relation("TransactionOperator")
+}
+
+model Customer {
+  id               String   @id @default(cuid())
+  code             String?  @unique // C0001 after approval
+  name             String
+  contact          String
+  phone            String?
+  wechat           String?
+  status           String   @default("pending") // pending | active | disabled
+  unitPriceCents   Int? // null => use global default
+  creditLimitCents Int      @default(0)
+  balanceCents     Int      @default(0)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  users           User[]
+  skus            Sku[]
+  inboundOrders   InboundOrder[]
+  inventories     Inventory[]
+  inventoryLogs   InventoryLog[]
+  outboundOrders  OutboundOrder[]
+  transactions    Transaction[]
+}
+
+model Sku {
+  id                 String   @id @default(cuid())
+  customerId         String
+  customer           Customer @relation(fields: [customerId], references: [id])
+  skuCode            String
+  nameCn             String
+  nameEn             String?
+  imageUrl           String?
+  weightG            Int?
+  lengthCm           Float?
+  widthCm            Float?
+  heightCm           Float?
+  declareName        String?
+  declareValueCents  Int?
+  barcode            String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  inboundItems  InboundItem[]
+  inventory     Inventory?
+  inventoryLogs InventoryLog[]
+  outboundItems OutboundItem[]
+
+  @@unique([customerId, skuCode])
+}
+
+model InboundOrder {
+  id             String   @id @default(cuid())
+  orderNo        String   @unique
+  customerId     String
+  customer       Customer @relation(fields: [customerId], references: [id])
+  status         String   @default("pending") // pending | arrived | receiving | done | discrepancy
+  shippingMethod String? // sea | air | express
+  trackingNo     String?
+  boxCount       Int      @default(1)
+  eta            DateTime?
+  note           String?
+  type           String   @default("normal") // normal | return
+  refOutboundNo  String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  items InboundItem[]
+}
+
+model InboundItem {
+  id             String       @id @default(cuid())
+  inboundOrderId String
+  inboundOrder   InboundOrder @relation(fields: [inboundOrderId], references: [id], onDelete: Cascade)
+  skuId          String
+  sku            Sku          @relation(fields: [skuId], references: [id])
+  expectedQty    Int
+  receivedQty    Int          @default(0)
+  damagedQty     Int          @default(0)
+}
+
+model Inventory {
+  id           String   @id @default(cuid())
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id])
+  skuId        String   @unique
+  sku          Sku      @relation(fields: [skuId], references: [id])
+  availableQty Int      @default(0)
+  lockedQty    Int      @default(0)
+  defectiveQty Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  @@unique([customerId, skuId])
+}
+
+model InventoryLog {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  skuId      String
+  sku        Sku      @relation(fields: [skuId], references: [id])
+  changeType String // inbound | outbound | adjust | return | lock | unlock
+  refNo      String?
+  deltaQty   Int
+  beforeQty  Int
+  afterQty   Int
+  note       String?
+  createdAt  DateTime @default(now())
+}
+
+model OutboundOrder {
+  id            String    @id @default(cuid())
+  orderNo       String    @unique
+  customerId    String
+  customer      Customer  @relation(fields: [customerId], references: [id])
+  status        String    @default("pending") // pending | processing | shipped | cancelled | exception
+  recipientName String
+  phone         String?
+  country       String?
+  state         String?
+  city          String?
+  zip           String?
+  address       String
+  labelFileUrl  String?
+  trackingNo    String?
+  totalPieces   Int       @default(0)
+  feeCents      Int       @default(0)
+  unitPriceCents Int      @default(0)
+  shippedAt     DateTime?
+  note          String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  items OutboundItem[]
+}
+
+model OutboundItem {
+  id              String        @id @default(cuid())
+  outboundOrderId String
+  outboundOrder   OutboundOrder @relation(fields: [outboundOrderId], references: [id], onDelete: Cascade)
+  skuId           String
+  sku             Sku           @relation(fields: [skuId], references: [id])
+  qty             Int
+}
+
+model Transaction {
+  id               String   @id @default(cuid())
+  customerId       String
+  customer         Customer @relation(fields: [customerId], references: [id])
+  type             String // recharge | charge | refund | adjust
+  amountCents      Int // positive for credit, negative for debit
+  balanceAfterCents Int
+  refOrderNo       String?
+  note             String?
+  operatorId       String?
+  operator         User?    @relation("TransactionOperator", fields: [operatorId], references: [id])
+  createdAt        DateTime @default(now())
+}
+
+model Setting {
+  key   String @id
+  value String
+}
