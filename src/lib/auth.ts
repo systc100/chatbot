@@ -57,6 +57,21 @@ export const authOptions: NextAuthOptions = {
         token.customerCode = u.customerCode ?? null;
         token.customerName = u.customerName ?? null;
       }
+
+      // 每次校验会话时从数据库刷新客户状态/编码，
+      // 避免管理员审核后仍提示「未登录或未开通」
+      if (token.customerId) {
+        const customer = await prisma.customer.findUnique({
+          where: { id: token.customerId as string },
+          select: { status: true, code: true, name: true },
+        });
+        if (customer) {
+          token.customerStatus = customer.status;
+          token.customerCode = customer.code;
+          token.customerName = customer.name;
+        }
+      }
+
       return token;
     },
     async session({ session, token }) {
