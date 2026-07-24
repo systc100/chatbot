@@ -53,6 +53,9 @@ export function CustomerAdminActions({
             审核通过并分配编码
           </button>
         ) : null}
+        <p className="text-xs" style={{ color: "var(--muted)" }}>
+          待审核客户请点「审核通过并分配编码」。仅点「启用」时也会自动补发客户编码。
+        </p>
         <div className="flex gap-2">
           <button
             className="btn-secondary"

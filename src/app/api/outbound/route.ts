@@ -1,10 +1,9 @@
-import { getServerSession } from "next-auth";
 import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/api";
-import { authOptions } from "@/lib/auth";
 import { nextOutboundOrderNo } from "@/lib/order-no";
+import { getActiveCustomer } from "@/lib/session";
 import { createOutboundWithLock } from "@/lib/wms";
 
 const payloadSchema = z.object({
@@ -23,9 +22,9 @@ const payloadSchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.customerId || !session.user.customerCode) {
-    return jsonError("未登录或未开通", 401);
+  const ctx = await getActiveCustomer();
+  if (!ctx) {
+    return jsonError("未登录或未开通（请重新登录后再试，或联系管理员确认已分配客户编码）", 401);
   }
 
   const form = await req.formData();
@@ -46,9 +45,9 @@ export async function POST(req: Request) {
   const labelFileUrl = `/uploads/labels/${filename}`;
 
   try {
-    const orderNo = await nextOutboundOrderNo(session.user.customerCode);
+    const orderNo = await nextOutboundOrderNo(ctx.customer.code);
     const order = await createOutboundWithLock({
-      customerId: session.user.customerId,
+      customerId: ctx.customer.id,
       orderNo,
       ...parsed.data,
       labelFileUrl,

@@ -1,9 +1,8 @@
-import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { jsonError, jsonOk } from "@/lib/api";
-import { authOptions } from "@/lib/auth";
 import { nextInboundOrderNo } from "@/lib/order-no";
 import { prisma } from "@/lib/prisma";
+import { getActiveCustomer } from "@/lib/session";
 
 const schema = z.object({
   shippingMethod: z.string().optional(),
@@ -22,25 +21,25 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.customerId || !session.user.customerCode) {
-    return jsonError("未登录或未开通", 401);
+  const ctx = await getActiveCustomer();
+  if (!ctx) {
+    return jsonError("未登录或未开通（请重新登录后再试，或联系管理员确认已分配客户编码）", 401);
   }
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return jsonError("参数错误");
 
   for (const item of parsed.data.items) {
     const sku = await prisma.sku.findFirst({
-      where: { id: item.skuId, customerId: session.user.customerId },
+      where: { id: item.skuId, customerId: ctx.customer.id },
     });
     if (!sku) return jsonError("存在不属于你的 SKU");
   }
 
-  const orderNo = await nextInboundOrderNo(session.user.customerCode);
+  const orderNo = await nextInboundOrderNo(ctx.customer.code);
   const order = await prisma.inboundOrder.create({
     data: {
       orderNo,
-      customerId: session.user.customerId,
+      customerId: ctx.customer.id,
       status: "pending",
       shippingMethod: parsed.data.shippingMethod,
       trackingNo: parsed.data.trackingNo,
