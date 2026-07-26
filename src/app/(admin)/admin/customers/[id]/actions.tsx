@@ -3,24 +3,34 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+type StrategyOpt = { id: string; name: string };
+
 export function CustomerAdminActions({
   customerId,
   status,
   unitPriceCents,
   creditLimitCents,
   defaultUnitPriceCents,
+  storageBillingEnabled,
+  storageStrategyId,
+  strategies,
 }: {
   customerId: string;
   status: string;
   unitPriceCents: number | null;
   creditLimitCents: number;
   defaultUnitPriceCents: number;
+  storageBillingEnabled: boolean;
+  storageStrategyId: string | null;
+  strategies: StrategyOpt[];
 }) {
   const router = useRouter();
   const [unitPrice, setUnitPrice] = useState(
     unitPriceCents != null ? (unitPriceCents / 100).toString() : ""
   );
   const [credit, setCredit] = useState((creditLimitCents / 100).toString());
+  const [storageEnabled, setStorageEnabled] = useState(storageBillingEnabled);
+  const [strategyId, setStrategyId] = useState(storageStrategyId || "");
   const [recharge, setRecharge] = useState("");
   const [note, setNote] = useState("");
   const [msg, setMsg] = useState("");
@@ -81,12 +91,12 @@ export function CustomerAdminActions({
       </div>
 
       <div className="card-panel space-y-3">
-        <h2 className="font-medium">计费设置</h2>
+        <h2 className="font-medium">计费设置（主：按件）</h2>
         <p className="text-xs" style={{ color: "var(--muted)" }}>
           全局默认单价 ${(defaultUnitPriceCents / 100).toFixed(2)}；留空表示使用默认
         </p>
         <div>
-          <label className="label">专属单价 (USD)</label>
+          <label className="label">专属按件单价 (USD)</label>
           <input
             className="input"
             type="number"
@@ -106,6 +116,32 @@ export function CustomerAdminActions({
             onChange={(e) => setCredit(e.target.value)}
           />
         </div>
+        <div className="rounded-md border p-3" style={{ borderColor: "var(--line)" }}>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={storageEnabled}
+              onChange={(e) => setStorageEnabled(e.target.checked)}
+            />
+            开启仓租（可选，默认关闭）
+          </label>
+          <div className="mt-2">
+            <label className="label">绑定仓租策略</label>
+            <select
+              className="input"
+              value={strategyId}
+              onChange={(e) => setStrategyId(e.target.value)}
+              disabled={!storageEnabled}
+            >
+              <option value="">不绑定</option>
+              {strategies.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
         <button
           className="btn-primary"
           onClick={() =>
@@ -113,6 +149,8 @@ export function CustomerAdminActions({
               unitPriceCents:
                 unitPrice === "" ? null : Math.round(parseFloat(unitPrice) * 100),
               creditLimitCents: Math.round(parseFloat(credit || "0") * 100),
+              storageBillingEnabled: storageEnabled,
+              storageStrategyId: storageEnabled && strategyId ? strategyId : null,
             })
           }
         >

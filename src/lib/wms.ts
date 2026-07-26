@@ -31,6 +31,7 @@ export async function confirmInboundPutaway(inboundOrderId: string) {
             availableQty: 0,
             lockedQty: 0,
             defectiveQty: 0,
+            stockedAt: null,
           },
         });
       }
@@ -40,7 +41,11 @@ export async function confirmInboundPutaway(inboundOrderId: string) {
         const after = before + goodQty;
         await tx.inventory.update({
           where: { id: inv.id },
-          data: { availableQty: after },
+          data: {
+            availableQty: after,
+            // 首次上架记录库龄起点
+            stockedAt: inv.stockedAt ?? new Date(),
+          },
         });
         await tx.inventoryLog.create({
           data: {

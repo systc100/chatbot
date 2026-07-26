@@ -12,8 +12,11 @@ async function main() {
   await prisma.inboundOrder.deleteMany();
   await prisma.inventory.deleteMany();
   await prisma.sku.deleteMany();
+  await prisma.announcement.deleteMany();
+  await prisma.storageFeeTier.deleteMany();
   await prisma.user.deleteMany();
   await prisma.customer.deleteMany();
+  await prisma.storageFeeStrategy.deleteMany();
   await prisma.setting.deleteMany();
 
   await prisma.setting.createMany({
@@ -24,12 +27,46 @@ async function main() {
   });
 
   const adminHash = await bcrypt.hash("admin123", 10);
-  await prisma.user.create({
+  const admin = await prisma.user.create({
     data: {
       email: "admin@wms.local",
       passwordHash: adminHash,
       role: "admin",
       status: "active",
+    },
+  });
+
+  await prisma.announcement.create({
+    data: {
+      title: "系统上线通知",
+      content: "欢迎使用海外仓管理系统。当前主收费为按件操作费；仓租为可选项，默认不开启。",
+      displayType: "both",
+      status: "published",
+      createdById: admin.id,
+    },
+  });
+
+  await prisma.storageFeeStrategy.create({
+    data: {
+      name: "一件代发默认仓租",
+      type: "dropship",
+      currency: "USD",
+      billingUnit: "m3_day",
+      volumeRounding: "none",
+      rentFreeType: "first_n_days",
+      rentFreeDays: 7,
+      surchargeType: "none",
+      minSkuVolumeM3: 0.001,
+      billingMode: "unified",
+      enabled: true,
+      note: "备选策略：按库龄阶梯 × 体积/天；主流程仍按件收费",
+      tiers: {
+        create: [
+          { minDays: 0, maxDays: 30, unitPriceCents: 50, sortOrder: 0 },
+          { minDays: 31, maxDays: 60, unitPriceCents: 80, sortOrder: 1 },
+          { minDays: 61, maxDays: null, unitPriceCents: 120, sortOrder: 2 },
+        ],
+      },
     },
   });
 
@@ -108,6 +145,9 @@ async function main() {
       nameCn: "基础T恤黑色",
       nameEn: "Basic Tee Black",
       weightG: 200,
+      lengthCm: 30,
+      widthCm: 25,
+      heightCm: 2,
       barcode: "A-TEE-001",
     },
   });
@@ -118,6 +158,9 @@ async function main() {
       nameCn: "棒球帽",
       nameEn: "Baseball Cap",
       weightG: 120,
+      lengthCm: 20,
+      widthCm: 20,
+      heightCm: 15,
       barcode: "A-HAT-001",
     },
   });
@@ -128,10 +171,14 @@ async function main() {
       nameCn: "帆布袋",
       nameEn: "Canvas Bag",
       weightG: 150,
+      lengthCm: 40,
+      widthCm: 30,
+      heightCm: 5,
       barcode: "B-BAG-001",
     },
   });
 
+  const stockedAt = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000);
   await prisma.inventory.createMany({
     data: [
       {
@@ -140,6 +187,7 @@ async function main() {
         availableQty: 100,
         lockedQty: 0,
         defectiveQty: 2,
+        stockedAt,
       },
       {
         customerId: c1.id,
@@ -147,6 +195,7 @@ async function main() {
         availableQty: 50,
         lockedQty: 0,
         defectiveQty: 0,
+        stockedAt,
       },
     ],
   });

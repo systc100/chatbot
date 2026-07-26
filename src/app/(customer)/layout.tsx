@@ -1,4 +1,6 @@
+import { CustomerAnnouncements } from "@/components/announcements";
 import { AppShell } from "@/components/ui";
+import { getActiveAnnouncements } from "@/lib/announcements";
 import { requireCustomer } from "@/lib/session";
 
 const nav = [
@@ -17,11 +19,21 @@ export default async function CustomerLayout({
   children: React.ReactNode;
 }) {
   const session = await requireCustomer();
+  const announcements = await getActiveAnnouncements();
+
   return (
     <AppShell
       title={`${session.user.customerName || "货主"} · ${session.user.customerCode || ""}`}
       nav={nav}
     >
+      <CustomerAnnouncements
+        items={announcements.map((a) => ({
+          id: a.id,
+          title: a.title,
+          content: a.content,
+          displayType: a.displayType,
+        }))}
+      />
       {children}
     </AppShell>
   );

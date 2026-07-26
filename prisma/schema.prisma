@@ -19,21 +19,25 @@ model User {
   updatedAt    DateTime  @updatedAt
 
   operatedTransactions Transaction[] @relation("TransactionOperator")
+  announcements        Announcement[]
 }
 
 model Customer {
-  id               String   @id @default(cuid())
-  code             String?  @unique // C0001 after approval
-  name             String
-  contact          String
-  phone            String?
-  wechat           String?
-  status           String   @default("pending") // pending | active | disabled
-  unitPriceCents   Int? // null => use global default
-  creditLimitCents Int      @default(0)
-  balanceCents     Int      @default(0)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id                    String   @id @default(cuid())
+  code                  String?  @unique // C0001 after approval
+  name                  String
+  contact               String
+  phone                 String?
+  wechat                String?
+  status                String   @default("pending") // pending | active | disabled
+  unitPriceCents        Int? // null => use global default
+  creditLimitCents      Int      @default(0)
+  balanceCents          Int      @default(0)
+  storageBillingEnabled Boolean  @default(false) // 可选仓租，默认关闭；主打仍是按件收费
+  storageStrategyId     String?
+  storageStrategy       StorageFeeStrategy? @relation(fields: [storageStrategyId], references: [id])
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   users           User[]
   skus            Sku[]
@@ -101,15 +105,16 @@ model InboundItem {
 }
 
 model Inventory {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   customerId   String
-  customer     Customer @relation(fields: [customerId], references: [id])
-  skuId        String   @unique
-  sku          Sku      @relation(fields: [skuId], references: [id])
-  availableQty Int      @default(0)
-  lockedQty    Int      @default(0)
-  defectiveQty Int      @default(0)
-  updatedAt    DateTime @updatedAt
+  customer     Customer  @relation(fields: [customerId], references: [id])
+  skuId        String    @unique
+  sku          Sku       @relation(fields: [skuId], references: [id])
+  availableQty Int       @default(0)
+  lockedQty    Int       @default(0)
+  defectiveQty Int       @default(0)
+  stockedAt    DateTime? // 首次上架时间，用于库龄/仓租
+  updatedAt    DateTime  @updatedAt
 
   @@unique([customerId, skuId])
 }
@@ -181,4 +186,52 @@ model Transaction {
 model Setting {
   key   String @id
   value String
+}
+
+/// 管理员公告：客户端横幅 / 弹窗展示
+model Announcement {
+  id          String    @id @default(cuid())
+  title       String
+  content     String
+  displayType String    @default("banner") // banner | popup | both
+  status      String    @default("draft") // draft | published | archived
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdById String?
+  createdBy   User?     @relation(fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+/// 仓租策略（可选二期能力；默认主流程仍是按件收费）
+model StorageFeeStrategy {
+  id             String   @id @default(cuid())
+  name           String
+  type           String   @default("dropship") // dropship 一件代发仓租
+  currency       String   @default("USD")
+  billingUnit    String   @default("m3_day") // m3_day
+  volumeRounding String   @default("none") // none | ceil_0_01 | ceil_0_001
+  rentFreeType   String   @default("none") // none | first_n_days
+  rentFreeDays   Int      @default(0)
+  surchargeType  String   @default("none") // none | peak_season
+  surchargeCents Int      @default(0) // 旺季附加 分/m³/天
+  minSkuVolumeM3 Float    @default(0)
+  billingMode    String   @default("unified") // unified
+  enabled        Boolean  @default(true)
+  note           String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tiers     StorageFeeTier[]
+  customers Customer[]
+}
+
+model StorageFeeTier {
+  id             String             @id @default(cuid())
+  strategyId     String
+  strategy       StorageFeeStrategy @relation(fields: [strategyId], references: [id], onDelete: Cascade)
+  minDays        Int // 库龄下限（含）
+  maxDays        Int? // 库龄上限（含），空=无上限
+  unitPriceCents Int // 单价：分 / m³ / 天
+  sortOrder      Int                @default(0)
 }
