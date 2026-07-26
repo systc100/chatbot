@@ -30,6 +30,9 @@ export default async function EditSkuPage({
           nameCn: sku.nameCn,
           nameEn: sku.nameEn || "",
           weightG: sku.weightG?.toString() || "",
+          lengthCm: sku.lengthCm?.toString() || "",
+          widthCm: sku.widthCm?.toString() || "",
+          heightCm: sku.heightCm?.toString() || "",
           declareName: sku.declareName || "",
           declareValueCents: sku.declareValueCents
             ? (sku.declareValueCents / 100).toString()

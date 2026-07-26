@@ -8,6 +8,8 @@ const nav = [
   { href: "/admin/shipping", label: "出库作业" },
   { href: "/admin/inventory", label: "库存管理" },
   { href: "/admin/finance", label: "财务管理" },
+  { href: "/admin/announcements", label: "公告管理" },
+  { href: "/admin/storage", label: "仓租策略" },
   { href: "/admin/settings", label: "系统设置" },
 ];
 

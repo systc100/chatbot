@@ -79,6 +79,9 @@ export function StatusBadge({ status }: { status: string }) {
     exception: { label: "异常", cls: "bg-red-100 text-red-800" },
     active: { label: "已开通", cls: "bg-emerald-100 text-emerald-800" },
     disabled: { label: "已禁用", cls: "bg-red-100 text-red-800" },
+    draft: { label: "草稿", cls: "bg-slate-100 text-slate-700" },
+    published: { label: "已发布", cls: "bg-emerald-100 text-emerald-800" },
+    archived: { label: "已归档", cls: "bg-slate-200 text-slate-700" },
   };
   const conf = map[status] || { label: status, cls: "bg-slate-100 text-slate-700" };
   return <span className={`badge ${conf.cls}`}>{conf.label}</span>;

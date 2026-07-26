@@ -19,6 +19,11 @@ export default async function AdminCustomerDetailPage({
   });
   if (!customer) notFound();
   const defaultPrice = await getDefaultUnitPriceCents();
+  const strategies = await prisma.storageFeeStrategy.findMany({
+    where: { enabled: true },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
 
   return (
     <div>
@@ -43,6 +48,9 @@ export default async function AdminCustomerDetailPage({
         unitPriceCents={customer.unitPriceCents}
         creditLimitCents={customer.creditLimitCents}
         defaultUnitPriceCents={defaultPrice}
+        storageBillingEnabled={customer.storageBillingEnabled}
+        storageStrategyId={customer.storageStrategyId}
+        strategies={strategies}
       />
     </div>
   );
